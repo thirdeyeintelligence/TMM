@@ -1,0 +1,54 @@
+{
+  "threat_categories": [
+    {
+      "name": "Insider Risk / Psychological Operations",
+      "description": "Adversary attempts to influence or recruit insiders for access, persistence, or sabotage."
+    },
+    {
+      "name": "BEC → Account Compromise",
+      "description": "Social engineering path to credential capture and mailbox takeover to commit fraud."
+    },
+    {
+      "name": "Vulnerability Exploitation (Ivanti)",
+      "description": "Remote exploitation of public-facing Ivanti components used for access and pivoting."
+    },
+    {
+      "name": "MFA Fatigue / Push Harassment",
+      "description": "Repeated MFA prompts to induce approval, often combined with SIM swap or social engineering."
+    },
+    {
+      "name": "AI Prompt Injection / Data Leakage",
+      "description": "Exfiltration or policy bypass via LLMs, plugins, or app integrations."
+    }
+  ],
+  "failure_types": [
+    {
+      "name": "Human Failure",
+      "description": "Human error or social engineering success."
+    },
+    {
+      "name": "Control Failure",
+      "description": "A technical control didn’t function or wasn’t deployed."
+    },
+    {
+      "name": "Process Failure",
+      "description": "A process/policy gap, e.g., alert not triaged, no lockout."
+    },
+    {
+      "name": "Compliance Failure",
+      "description": "Missed patching/hardening or deviation from policy/standard."
+    },
+    {
+      "name": "Governance Failure",
+      "description": "Ambiguity in ownership, risk acceptance, or authority-to-act."
+    },
+    {
+      "name": "Third-Party Failure",
+      "description": "Partner/vendor gap created exposure."
+    },
+    {
+      "name": "Governance + Human Failure",
+      "description": "Blended leadership and behavioural contributors."
+    }
+  ]
+}

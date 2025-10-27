@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Thirdeye Threat Management Model (TTMM)</title>
+<style>
+:root{
+  --bg:#F7F9FC; --surface:#FFFFFF; --surface2:#F3F6FA; --border:#E5E9F0;
+  --ink:#0F172A; --muted:#64748B; --primary:#2563EB; --accent:#0EA5E9;
+  --green:#16A34A; --amber:#F59E0B; --red:#EF4444;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Arial}
+header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border)}
+.container{max-width:1280px;margin:0 auto;padding:0 16px}
+.topbar{height:64px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;letter-spacing:.2px}
+.threatbar{display:flex;gap:10px;align-items:center;margin-left:auto}
+.dot{width:12px;height:12px;border-radius:50%}
+select,input,textarea{background:var(--surface);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:.5rem .6rem;width:100%}
+button{background:var(--primary);color:#fff;border:1px solid var(--primary);border-radius:10px;padding:.5rem .8rem;font-weight:600;cursor:pointer;transition:.2s}
+button.ghost{background:#fff;color:var(--primary);border-color:var(--primary)}
+button.neutral{background:var(--surface);color:var(--ink);border-color:var(--border)}
+button:hover{filter:brightness(0.96)}
+.navtabs{display:flex;gap:8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--surface2)}
+.navtabs .tab{padding:10px 14px;cursor:pointer;border-right:1px solid var(--border);font-weight:600;color:#334155}
+.navtabs .tab.active{background:#EAF2FF;color:#0B3B8F}
+.wrap{padding:16px 0}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.section-title{padding:12px 14px;border-bottom:1px solid var(--border);font-weight:800}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{padding:12px}.lbl{font-size:12px;color:var(--muted)}.val{font-size:22px;font-weight:800;margin-top:2px}
+.clients{padding:10px}
+.clients .row{display:grid;grid-template-columns:1fr 120px 140px 160px;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);align-items:center}
+.clients .row.head{font-weight:700;color:var(--muted);border-bottom:2px solid var(--border)}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px 10px;color:var(--muted)}
+.signals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:900px){.signals{grid-template-columns:1fr}}
+.signals .list{padding:10px}
+.signals .item{display:flex;justify-content:space-between;border-bottom:1px dashed var(--border);padding:8px 0}
+.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.content{padding:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto}
+th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;color:var(--muted);position:sticky;top:0}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.tag,.chip{display:inline-flex;align-items:center;max-width:100%;padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface2)}
+.chip.sev-Critical{background:#FEE2E2;color:#991B1B;border-color:#FECACA}
+.chip.sev-High{background:#FEF3C7;color:#92400E;border-color:#FDE68A}
+.chip.sev-Medium{background:#E0F2FE;color:#075985;border-color:#BAE6FD}
+.chip.sev-Low{background:#DCFCE7;color:#14532D;border-color:#BBF7D0}
+.chip.rag-Red{background:#FEE2E2;color:#991B1B;border-color:#FECACA}
+.chip.rag-Amber{background:#FEF3C7;color:#92400E;border-color:#FDE68A}
+.chip.rag-Green{background:#DCFCE7;color:#14532D;border-color:#BBF7D0}
+/* Modal (Add/Edit) */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);z-index:30}
+.modal.show{display:flex}
+.sheet{width:min(980px,95vw);max-height:92vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.row2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (max-width:800px){.row{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
+/* Details Modal */
+.detail-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:50}
+.detail-backdrop.show{display:flex}
+.detail-sheet{width:min(1100px,96vw);height:min(90vh,96vh);background:#fff;border:1px solid var(--border);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.detail-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}
+.detail-body{display:flex;flex-direction:column;height:100%}
+.detail-tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);padding:10px}
+.detail-tabs button{background:var(--surface2);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:.4rem .7rem}
+.detail-tabs button.active,.detail-tabs button:hover{background:var(--accent);color:#003244;border-color:var(--accent)}
+.detail-content{flex:1;overflow:auto;padding:12px}
+.hidden{display:none}
+.foot{text-align:center;margin:20px 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="container" id="containerTop">
+    <div class="topbar">
+      <div class="brand">Thirdeye Threat Management Model (TTMM)</div>
+      <div class="threatbar">
+        <div class="dot" id="levelDot" style="background:#F59E0B"></div>
+        <div><b>Threat Level:</b> <span id="levelText">Orange — Elevated</span></div>
+        <select id="threatLevel" onchange="TTMM.updateThreatLevel()">
+          <option>Green</option><option>Yellow</option><option selected>Orange</option><option>Red</option>
+        </select>
+      </div>
+    </div>
+    <nav class="navtabs">
+      <div class="tab active" data-target="dashboard" onclick="TTMM.switchTab(this)">Dashboard</div>
+      <div class="tab" data-target="register" onclick="TTMM.switchTab(this)">Register</div>
+      <div class="tab" data-target="reports" onclick="TTMM.switchTab(this)">Reports</div>
+      <div class="tab" data-target="settings" onclick="TTMM.switchTab(this)">Settings</div>
+    </nav>
+  </div>
+</header>
+
+<div class="container wrap" id="containerMain">
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="tabpane">
+    <div class="kpis">
+      <div class="panel kpi"><div class="lbl">Average Severity</div><div class="val" id="kpiSeverity">High</div></div>
+      <div class="panel kpi"><div class="lbl">Active Threats</div><div class="val" id="kpiActive">2</div></div>
+      <div class="panel kpi"><div class="lbl">Mitigated / Closed</div><div class="val" id="kpiMitigated">1</div></div>
+      <div class="panel kpi"><div class="lbl">High/Critical Open</div><div class="val" id="kpiHighCrit">2</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="section-title">Clients Overview</div>
+      <div class="clients" id="clientsOverview"></div>
+      <div class="pager">
+        <button class="neutral" onclick="TTMM.prevClientPage()">◀ Prev</button>
+        <span id="clientPageMeta">Page 1 of 1</span>
+        <button class="neutral" onclick="TTMM.nextClientPage()">Next ▶</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="section-title">Top Signals (last 30 days)</div>
+      <div class="signals">
+        <div class="list" id="sigCats"><b>Top Categories</b></div>
+        <div class="list" id="sigFails"><b>Top Failure Types</b></div>
+        <div class="list" id="sigMaterial"><b>Recent Materiality Flags</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REGISTER -->
+  <section id="register" class="tabpane" style="display:none">
+    <div class="panel">
+      <div class="toolbar">
+        <div class="filters">
+          <select id="filterClient"><option value="">All Clients</option></select>
+          <select id="filterCategory"><option value="">All Categories</option></select>
+          <select id="filterStatus"><option value="">All Status</option><option>Observed</option><option>Active</option><option>Mitigated</option><option>Closed</option></select>
+          <select id="filterSeverity"><option value="">All Severity</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+          <input id="filterSearch" placeholder="Search actor, technique, notes…" style="min-width:220px"/>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="ghost" onclick="TTMM.exportCSV()">Export CSV</button>
+          <button onclick="TTMM.openAdd()">Add Threat</button>
+        </div>
+      </div>
+      <div class="content">
+        <table id="registerTable">
+          <thead>
+            <tr>
+              <th>Framework ID</th><th>Client</th><th>Category</th><th>Severity</th><th>RAG</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="threatTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="reports" class="tabpane" style="display:none"><div class="panel"><div class="section-title">Reports (Coming Soon)</div></div></section>
+  <section id="settings" class="tabpane" style="display:none"><div class="panel"><div class="section-title">Settings (Coming Soon)</div></div></section>
+</div>
+
+<!-- DETAILS MODAL -->
+<div class="detail-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-label="Threat details">
+  <div class="detail-sheet">
+    <div class="detail-head">
+      <div id="detailTitle"><b>Details</b></div>
+      <div style="display:flex;gap:8px">
+        <button class="neutral" onclick="TTMM.editFromDetails()">Edit</button>
+        <button class="ghost" onclick="TTMM.closeDetails()">Close</button>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-tabs">
+        <button class="active" onclick="TTMM.showTab('summary')">Summary</button>
+        <button onclick="TTMM.showTab('technical')">Technical</button>
+        <button onclick="TTMM.showTab('notes')">Notes</button>
+      </div>
+      <div class="detail-content" id="tab-summary"></div>
+      <div class="detail-content hidden" id="tab-technical"></div>
+      <div class="detail-content hidden" id="tab-notes"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal" id="editModal">
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="editTitle">Add Threat</h3>
+      <button class="neutral" onclick="TTMM.closeEdit()">Close</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label>Framework ID</label><input id="fwid"/></div>
+      <div><label>Client / Environment</label><select id="client"><option>Internal</option><option>Customer A</option><option>Customer B</option><option>Partner</option><option>MSP Lab</option></select></div>
+      <div><label>Status</label><select id="status"><option>Observed</option><option>Active</option><option>Mitigated</option><option>Closed</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Threat Category</label><select id="threatCat"></select></div>
+      <div><label>Failure Type</label><select id="failureType"></select></div>
+      <div><label>NIST Function</label><select id="nistFn"><option>Identify</option><option>Protect</option><option>Detect</option><option>Respond</option><option>Recover</option><option>Protect / Respond</option><option>Detect / Respond</option><option>Identify / Protect</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>Technique</label><select id="techniqueSelect"></select></div>
+      <div><label>Threat Group</label><select id="groupSelect"></select></div>
+    </div>
+    <div class="row2">
+      <div><label>Suggested Mitigation</label><select id="mitigationSelect"></select></div>
+      <div><label>Severity</label><select id="severity"><option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>RAG</label><select id="rag"><option>Red</option><option selected>Amber</option><option>Green</option></select></div>
+      <div><label>Threat Chain (comma separated)</label><input id="chain" placeholder="Third-party breach, Mail compromise, Account takeover"/></div>
+    </div>
+    <div class="row2">
+      <div><label>Data Sensitivity</label><select id="dataSensitivity"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+      <div><label>Business Exposure</label><select id="exposure"><option selected>Internal</option><option>Partner</option><option>External-Facing</option><option>Privileged Identity</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>What Happened</label><textarea id="what"></textarea></div>
+      <div><label>Why It Happened</label><textarea id="why"></textarea></div>
+    </div>
+    <div class="row2">
+      <div><label>Why That Way</label><textarea id="whyThatWay"></textarea></div>
+      <div><label>Who Did It</label><textarea id="who"></textarea></div>
+    </div>
+    <label>What We Did</label><textarea id="whatWeDid"></textarea>
+    <label style="margin-top:10px;display:block">Notes (internal)</label>
+    <textarea id="notes" placeholder="Context, owners, dates, evidence refs, Jira links…"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button class="ghost" onclick="TTMM.closeEdit()">Cancel</button>
+      <button onclick="TTMM.saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="foot">Thirdeye Intel • 5W Framework © 2025</div>
+
+<script>
+const TTMM = (function(){
+  /* Taxonomy */
+  const TAXONOMY = {
+    categories:[
+      "Social Engineering & Phishing",
+      "Business Email Compromise (BEC) & Invoice Fraud",
+      "Credential Theft & Account Takeover",
+      "MFA Fatigue & Identity Abuse",
+      "Vulnerability Exploitation",
+      "Cloud & API Exploitation",
+      "Data Exfiltration & Information Leakage",
+      "Insider Risk & Psychological Operations",
+      "Ransomware & Data Extortion",
+      "Supply Chain & Third-Party Compromise",
+      "AI Prompt Injection & Model Abuse",
+      "Fraud & Financial Manipulation"
+    ],
+    failures:[
+      "Human Failure","Control Failure","Process Failure",
+      "Compliance Failure","Governance Failure","Third-Party Failure"
+    ]
+  };
+
+  /* Category -> code for Framework_ID */
+  const CAT_PREFIX = {
+    "Insider Risk & Psychological Operations": "INSIDER",
+    "Business Email Compromise (BEC) & Invoice Fraud": "BEC",
+    "Social Engineering & Phishing": "PHISH",
+    "Credential Theft & Account Takeover": "CRED",
+    "MFA Fatigue & Identity Abuse": "MFA",
+    "Vulnerability Exploitation": "VULN",
+    "Cloud & API Exploitation": "CLOUD",
+    "Data Exfiltration & Information Leakage": "EXFIL",
+    "Ransomware & Data Extortion": "RANSOM",
+    "Supply Chain & Third-Party Compromise": "SUPPLY",
+    "AI Prompt Injection & Model Abuse": "AI",
+    "Fraud & Financial Manipulation": "FRAUD"
+  };
+
+  /* Techniques + Groups + Mitigations (sample) */
+  const TECHNIQUES = [
+    "T1566 — Phishing", "T1114 — Email Collection", "T1078 — Valid Accounts",
+    "T1190 — Exploit Public-Facing Application", "T1656 — Exfiltration through API Abuse",
+    "AF-001 — Account Takeover (Fraud)", "AF-004 — Promo / Trial Abuse"
+  ];
+  const GROUPS = ["ShinyHunters","FIN7 (G0046)","UNC5221","Scattered Spider (G1015)"];
+  const MITIGATIONS = [
+    "M1017 — User Training","M1018 — User Account Management","M1026 — Privileged Account Management",
+    "M1036 — Account Use Policies","M1051 — Update Software","M1054 — Software Configuration"
+  ];
+
+  /* Mock register */
+  let rows = [
+    {Framework_ID:"TI-INSIDER-2025-01", Client:"Internal", Actor:"ShinyHunters (Recruitment)",
+     Threat_Category:"Insider Risk & Psychological Operations", Failure_Type:"Governance Failure",
+     NIST_Function:"Protect / Respond", Technique:"T1078 — Valid Accounts", Threat_Group:"ShinyHunters",
+     Mitigation:"M1018 — User Account Management", Severity:"High", RAG:"Amber", Status:"Observed",
+     Threat_Chain:"Third-party breach, Recruit insider, Privileged misuse",
+     Data_Sensitivity:"High", Exposure:"Partner",
+     What_Happened:"Actors approached employees with fake job offers to gain insider access.",
+     Why_Happened:"Weak insider threat monitoring and awareness.",
+     Why_That_Way:"Human-centric access to evade technical controls.",
+     Who_Did_It:"ShinyHunters evolving tactics.", What_We_Did:"Org-wide advisory and behavioural monitoring.",
+     Notes:"HR coordination; recruiting platforms watchlist; insider hotline briefed."},
+    {Framework_ID:"TI-BEC-2025-02", Client:"Customer A", Actor:"Broker Mailbox Cluster",
+     Threat_Category:"Business Email Compromise (BEC) & Invoice Fraud", Failure_Type:"Human Failure",
+     NIST_Function:"Protect / Respond", Technique:"T1566 — Phishing", Threat_Group:"FIN7 (G0046)",
+     Mitigation:"M1017 — User Training", Severity:"High", RAG:"Amber", Status:"Closed",
+     Threat_Chain:"Phishing, Credential theft, Account takeover",
+     Data_Sensitivity:"Medium", Exposure:"External-Facing",
+     What_Happened:"User clicked supplier impersonation email and entered credentials.",
+     Why_Happened:"Gateway bypass; MFA fatigue approval.", Why_That_Way:"Token replay after fatigue.",
+     Who_Did_It:"Broker BEC cluster", What_We_Did:"Reset credentials; enabled number-matching MFA.",
+     Notes:"Supplier domain DMARC fail; finance team briefed."},
+    {Framework_ID:"TI-VULN-2025-03", Client:"Customer B", Actor:"UNC5221",
+     Threat_Category:"Vulnerability Exploitation", Failure_Type:"Compliance Failure",
+     NIST_Function:"Detect / Respond", Technique:"T1190 — Exploit Public-Facing Application", Threat_Group:"UNC5221",
+     Mitigation:"M1051 — Update Software", Severity:"Critical", RAG:"Red", Status:"Active",
+     Threat_Chain:"Zero-day, Edge exploit, Lateral movement",
+     Data_Sensitivity:"High", Exposure:"External-Facing",
+     What_Happened:"Edge gateway exploited before patch deployment.",
+     Why_Happened:"Delayed maintenance window.", Why_That_Way:"Zero-day within 24h of disclosure.",
+     Who_Did_It:"UNC5221", What_We_Did:"Emergency patch; IoC sweep.",
+     Notes:"Add virtual patch window; enhance EDR quarantine rule."},
+    {Framework_ID:"TI-FRAUD-2025-04", Client:"Customer A", Actor:"Unknown (Fraud Ops)",
+     Threat_Category:"Fraud & Financial Manipulation", Failure_Type:"Process Failure",
+     NIST_Function:"Protect / Respond", Technique:"AF-001 — Account Takeover (Fraud)", Threat_Group:"—",
+     Mitigation:"M1026 — Privileged Account Management", Severity:"Medium", RAG:"Amber", Status:"Active",
+     Threat_Chain:"Credential stuffing, Account takeovers, Refund abuse",
+     Data_Sensitivity:"Medium", Exposure:"External-Facing",
+     What_Happened:"Series of suspected ATO attempts followed by refund abuse.",
+     Why_Happened:"Weak velocity checks and device binding.", Why_That_Way:"Bot-driven login and social engineering.",
+     Who_Did_It:"Unknown, commodity cluster", What_We_Did:"Stronger step-up auth; refund policy hold.",
+     Notes:"Consider device binding, risk scoring, call center script."}
+  ];
+
+  /* State */
+  let currentDetailId = null;
+  let clientPage = 1, clientPageSize = 8;
+
+  const qs = s => document.querySelector(s);
+  const qsa = s => Array.from(document.querySelectorAll(s));
+  const uniq = a => [...new Set(a)];
+
+  /* ID helpers */
+  function genId(){ // fallback only
+    const y = new Date().getFullYear();
+    const n = (rows.length+1).toString().padStart(2,'0');
+    return `TI-CUSTOM-${y}-${n}`;
+  }
+  function genIdForCategory(cat){
+    const code = ({"INSIDER":"INSIDER"})[cat] || (CAT_PREFIX[cat] || "CUSTOM");
+    const y = new Date().getFullYear();
+    const count = rows.filter(r => (r.Framework_ID||"").startsWith(`TI-${code}-${y}-`)).length + 1;
+    const seq = String(count).padStart(2, "0");
+    return `TI-${code}-${y}-${seq}`;
+  }
+
+  /* Init */
+  function init(){
+    // Modal dropdowns
+    fillSelect('#threatCat', TAXONOMY.categories);
+    fillSelect('#failureType', TAXONOMY.failures);
+    fillSelect('#techniqueSelect', TECHNIQUES);
+    fillSelect('#groupSelect', GROUPS);
+    fillSelect('#mitigationSelect', MITIGATIONS);
+
+    // Filters
+    fillSelect('#filterClient', [''].concat(uniq(rows.map(r=>r.Client))));
+    fillSelect('#filterCategory', [''].concat(TAXONOMY.categories));
+
+    // Filter events
+    ['filterClient','filterCategory','filterStatus','filterSeverity','filterSearch']
+      .forEach(id=> qs('#'+id) && qs('#'+id).addEventListener('input', ()=>{ renderKPIs(); renderClients(); renderSignals(); renderTable(); }));
+
+    // Close detail on backdrop click
+    document.addEventListener('click', (e)=>{
+      const m = qs('#detailModal');
+      if (m.classList.contains('show') && e.target === m) closeDetails();
+    });
+
+    updateThreatLevel();
+    renderKPIs();
+    renderClients();
+    renderSignals();
+    renderTable();
+  }
+
+  /* Nav */
+  function switchTab(el){
+    qsa('.navtabs .tab').forEach(t=>t.classList.remove('active'));
+    el.classList.add('active');
+    const target = el.getAttribute('data-target');
+    qsa('.tabpane').forEach(p=> p.style.display = (p.id===target)?'block':'none');
+    closeDetails();
+  }
+
+  /* Threat level */
+  function updateThreatLevel(){
+    const map = {Green:"#16A34A",Yellow:"#F59E0B",Orange:"#F59E0B",Red:"#EF4444"};
+    const txt = {Green:"Green — Normal",Yellow:"Yellow — Increased",Orange:"Orange — Elevated",Red:"Red — Severe"};
+    const v = qs('#threatLevel').value;
+    qs('#levelDot').style.background = map[v];
+    qs('#levelText').textContent = txt[v];
+  }
+
+  /* Helpers */
+  function fillSelect(sel, items){
+    const el = qs(sel); if(!el) return;
+    const cur = el.value;
+    el.innerHTML="";
+    (items||[]).forEach(v=>{
+      const o=document.createElement('option');
+      o.value=v; o.textContent=v || 'All';
+      el.appendChild(o);
+    });
+    if (cur && items.includes(cur)) el.value = cur;
+  }
+
+  /* KPIs */
+  function renderKPIs(){
+    const filtered = getFiltered();
+    const sevOrder = ['Low','Medium','High','Critical'];
+    const avgIndex = filtered.length ? Math.round(filtered.reduce((s,r)=>s+(sevOrder.indexOf(r.Severity||'Medium')),0)/filtered.length) : 0;
+    const avgSev = sevOrder[Math.max(0, Math.min(3, avgIndex))];
+    const active = filtered.filter(r=>r.Status==='Active').length;
+    const mitigated = filtered.filter(r=>['Mitigated','Closed'].includes(r.Status)).length;
+    const hi = filtered.filter(r=>['High','Critical'].includes(r.Severity||'')).length;
+    qs('#kpiSeverity').textContent = avgSev;
+    qs('#kpiActive').textContent = active;
+    qs('#kpiMitigated').textContent = mitigated;
+    qs('#kpiHighCrit').textContent = hi;
+  }
+
+  /* Clients (paginated) */
+  function renderClients(){
+    const byClient = {};
+    getFiltered().forEach(r=>{
+      byClient[r.Client] = byClient[r.Client] || [];
+      byClient[r.Client].push(r);
+    });
+    const names = Object.keys(byClient).sort();
+    const totalPages = Math.max(1, Math.ceil(names.length / clientPageSize));
+    clientPage = Math.min(clientPage, totalPages);
+
+    const start = (clientPage-1)*clientPageSize;
+    const pageNames = names.slice(start, start+clientPageSize);
+
+    const ragRank = {Red:3, Amber:2, Green:1};
+    const html = pageNames.map(c=>{
+      const list = byClient[c];
+      const active = list.filter(r=>r.Status==='Active').length;
+      const hi = list.filter(r=>['High','Critical'].includes(r.Severity)).length;
+      const worst = list.reduce((w,r)=> ragRank[r.RAG]>ragRank[w||'Green']? r.RAG : w, 'Green');
+      return `<div class="row">
+        <div><a href="#" onclick="TTMM.filterByClient('${c}');return false;">${c}</a></div>
+        <div>${active}</div>
+        <div>${hi}</div>
+        <div>${chip('rag-'+worst)}</div>
+      </div>`;
+    }).join('') || `<div class="row"><div>—</div><div>0</div><div>0</div><div>${chip('rag-Green')}</div></div>`;
+
+    qs('#clientsOverview').innerHTML = `
+      <div class="row head"><div>Client</div><div>Active</div><div>High/Critical</div><div>Overall RAG</div></div>
+      ${html}
+    `;
+    qs('#clientPageMeta').textContent = `Page ${clientPage} of ${totalPages}`;
+  }
+  function prevClientPage(){ if(clientPage>1){ clientPage--; renderClients(); } }
+  function nextClientPage(){
+    const byClient = uniq(rows.map(r=>r.Client));
+    const totalPages = Math.max(1, Math.ceil(byClient.length / clientPageSize));
+    if(clientPage<totalPages){ clientPage++; renderClients(); }
+  }
+  function filterByClient(c){
+    qsa('.navtabs .tab').forEach(t=>{
+      if(t.getAttribute('data-target')==='register'){ t.classList.add('active'); } else t.classList.remove('active');
+    });
+    qsa('.tabpane').forEach(p=> p.style.display = (p.id==='register')?'block':'none');
+    closeDetails();
+    qs('#filterClient').value = c;
+    renderKPIs(); renderClients(); renderSignals(); renderTable();
+  }
+
+  /* Signals lists */
+  function renderSignals(){
+    const list = getFiltered();
+    const countBy = (arr, key)=> arr.reduce((m,r)=>((m[r[key]]=(m[r[key]]||0)+1),m),{});
+    const top5 = (obj)=> Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+    const cats = top5(countBy(list,'Threat_Category'));
+    qs('#sigCats').innerHTML = `<b>Top Categories</b>` + (cats.length? cats.map(([k,v])=>`<div class="item"><span>${k}</span><span>${v}</span></div>`).join('') : `<div class="item"><span>—</span><span>0</span></div>`);
+
+    const fails = top5(countBy(list,'Failure_Type'));
+    qs('#sigFails').innerHTML = `<b>Top Failure Types</b>` + (fails.length? fails.map(([k,v])=>`<div class="item"><span>${k||'—'}</span><span>${v}</span></div>`).join('') : `<div class="item"><span>—</span><span>0</span></div>`);
+
+    const materials = list.filter(r=> (r.Severity==='High'||r.Severity==='Critical') || r.RAG==='Red').slice(0,5);
+    qs('#sigMaterial').innerHTML = `<b>Recent Materiality Flags</b>` + (materials.length? materials.map(r=>`<div class="item"><span>${r.Framework_ID}</span><span>${r.Severity}/${r.RAG}</span></div>`).join('') : `<div class="item"><span>None</span><span>—</span></div>`);
+  }
+
+  /* Filters */
+  function getFiltered(){
+    const client = qs('#filterClient')?.value || '';
+    const cat = qs('#filterCategory')?.value || '';
+    const st = qs('#filterStatus')?.value || '';
+    const sev = qs('#filterSeverity')?.value || '';
+    const q = (qs('#filterSearch')?.value || '').toLowerCase();
+    return rows.filter(r=>{
+      return (!client || r.Client===client) &&
+             (!cat || r.Threat_Category===cat) &&
+             (!st || r.Status===st) &&
+             (!sev || r.Severity===sev) &&
+             (!q || JSON.stringify(r).toLowerCase().includes(q));
+    });
+  }
+
+  /* Register table */
+  function renderTable(){
+    const data = getFiltered();
+    qs('#threatTable').innerHTML = data.map((r)=>`
+      <tr>
+        <td>${r.Framework_ID}</td>
+        <td><span class="tag">${r.Client}</span></td>
+        <td><span class="tag">${r.Threat_Category||''}</span></td>
+        <td>${chip('sev-'+(r.Severity||'Medium'))}</td>
+        <td>${chip('rag-'+(r.RAG||'Amber'))}</td>
+        <td><span class="tag">${r.Status||''}</span></td>
+        <td class="actions">
+          <button class="neutral" onclick="TTMM.viewDetail('${r.Framework_ID}')">View</button>
+          <button class="neutral" onclick="TTMM.openEditById('${r.Framework_ID}')">Edit</button>
+          <button class="ghost" onclick="TTMM.removeById('${r.Framework_ID}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function chip(kind){
+    const [type, val] = kind.split('-');
+    const label = val.replace(/_/g,' ');
+    return `<span class="chip ${type}-${val}">${label}</span>`;
+  }
+
+  /* Details (Modal) */
+  function openDetails(){ qs('#detailModal').classList.add('show'); }
+  function closeDetails(){ qs('#detailModal').classList.remove('show'); currentDetailId = null; }
+  function showTab(which){
+    ['summary','technical','notes'].forEach(n=>{
+      qs('#tab-'+n).classList.toggle('hidden', n!==which);
+    });
+    qsa('.detail-tabs button').forEach(b=>b.classList.remove('active'));
+    qsa('.detail-tabs button').find(b=>b.textContent.toLowerCase().includes(which))?.classList.add('active');
+  }
+  function viewDetail(id){
+    const r = rows.find(x=>x.Framework_ID===id); if(!r) return;
+    currentDetailId = id;
+    qs('#detailTitle').innerHTML =
+      `<b>${r.Framework_ID}</b> &nbsp; ${chip('sev-'+(r.Severity||'Medium'))} ${chip('rag-'+(r.RAG||'Amber'))}`;
+    qs('#tab-summary').innerHTML = `
+      <p><b>Client:</b> ${r.Client||'—'} &nbsp; <b>Status:</b> ${r.Status||'—'}</p>
+      <p><b>Category:</b> ${r.Threat_Category||'—'} &nbsp; <b>Failure:</b> ${r.Failure_Type||'—'}</p>
+      <hr/>
+      <p><b>What Happened</b><br>${r.What_Happened||'—'}</p>
+      <p><b>Why It Happened</b><br>${r.Why_Happened||'—'}</p>
+      <p><b>Why That Way</b><br>${r.Why_That_Way||'—'}</p>
+      <p><b>Who Did It</b><br>${r.Who_Did_It||'—'}</p>
+      <p><b>What We Did</b><br>${r.What_We_Did||'—'}</p>
+    `;
+    qs('#tab-technical').innerHTML = `
+      <div><b>NIST Function:</b> ${r.NIST_Function||'—'}</div>
+      <div><b>Technique:</b> ${r.Technique||'—'}</div>
+      <div><b>Group:</b> ${r.Threat_Group||'—'}</div>
+      <div><b>Mitigation:</b> ${r.Mitigation||'—'}</div>
+      <div><b>Exposure:</b> ${r.Exposure||'—'}</div>
+      <div><b>Data Sensitivity:</b> ${r.Data_Sensitivity||'—'}</div>
+      <div><b>Threat Chain:</b> ${r.Threat_Chain||'—'}</div>
+    `;
+    qs('#tab-notes').innerHTML = `<p>${(r.Notes||'—').replace(/\n/g,'<br>')}</p>`;
+    showTab('summary'); openDetails();
+  }
+  function editFromDetails(){ if(currentDetailId) openEditById(currentDetailId); }
+
+  /* Add/Edit */
+  function openEditById(id){ const r = rows.find(x=>x.Framework_ID===id); openEditCore(r || null); }
+  function openAdd(){ openEditCore(null); }
+  function openEditCore(r){
+    const isEdit = !!r;
+    qs('#editTitle').textContent = isEdit ? "Edit Threat" : "Add Threat";
+
+    // Seed selects first
+    const catDefault = r?.Threat_Category || TAXONOMY.categories[0];
+    qs('#threatCat').value = catDefault;
+
+    // AUTO-ID only when adding
+    const fwidEl = qs('#fwid');
+    if (!isEdit) { fwidEl.value = genIdForCategory(catDefault); } else { fwidEl.value = r.Framework_ID; }
+
+    // Rest
+    qs('#client').value = r?.Client || "Internal";
+    qs('#status').value = r?.Status || "Observed";
+    qs('#failureType').value = r?.Failure_Type || TAXONOMY.failures[0];
+    qs('#nistFn').value = r?.NIST_Function || "Identify";
+    qs('#techniqueSelect').value = r?.Technique || TECHNIQUES[0];
+    qs('#groupSelect').value = r?.Threat_Group || GROUPS[0];
+    qs('#mitigationSelect').value = r?.Mitigation || MITIGATIONS[0];
+    qs('#severity').value = r?.Severity || "Medium";
+    qs('#rag').value = r?.RAG || "Amber";
+    qs('#chain').value = r?.Threat_Chain || "";
+    qs('#dataSensitivity').value = r?.Data_Sensitivity || "Medium";
+    qs('#exposure').value = r?.Exposure || "Internal";
+    qs('#what').value = r?.What_Happened || "";
+    qs('#why').value = r?.Why_Happened || "";
+    qs('#whyThatWay').value = r?.Why_That_Way || "";
+    qs('#who').value = r?.Who_Did_It || "";
+    qs('#whatWeDid').value = r?.What_We_Did || "";
+    qs('#notes').value = r?.Notes || "";
+
+    // Regenerate ID if category changes (only when adding)
+    qs('#threatCat').onchange = () => { if (!isEdit) fwidEl.value = genIdForCategory(qs('#threatCat').value); };
+
+    qs('#editModal').classList.add('show');
+  }
+  function closeEdit(){ qs('#editModal').classList.remove('show'); }
+
+  function saveEdit(){
+    const idBefore = qs('#fwid').value.trim();
+    const catSel = qs('#threatCat').value;
+    const finalId = idBefore || genIdForCategory(catSel);
+
+    const rec = {
+      Framework_ID: finalId,
+      Client: qs('#client').value,
+      Threat_Category: catSel,
+      Failure_Type: qs('#failureType').value,
+      NIST_Function: qs('#nistFn').value,
+      Technique: qs('#techniqueSelect').value,
+      Threat_Group: qs('#groupSelect').value,
+      Mitigation: qs('#mitigationSelect').value,
+      Severity: qs('#severity').value,
+      RAG: qs('#rag').value,
+      Status: qs('#status').value,
+      Threat_Chain: qs('#chain').value,
+      Data_Sensitivity: qs('#dataSensitivity').value,
+      Exposure: qs('#exposure').value,
+      What_Happened: qs('#what').value,
+      Why_Happened: qs('#why').value,
+      Why_That_Way: qs('#whyThatWay').value,
+      Who_Did_It: qs('#who').value,
+      What_We_Did: qs('#whatWeDid').value,
+      Notes: qs('#notes').value
+    };
+    const idx = rows.findIndex(x=>x.Framework_ID===rec.Framework_ID);
+    if(idx>=0) rows[idx]=rec; else rows.push(rec);
+
+    closeEdit(); renderKPIs(); renderClients(); renderSignals(); renderTable();
+    if(currentDetailId===rec.Framework_ID){ viewDetail(rec.Framework_ID); }
+  }
+
+  /* Delete */
+  function removeById(id){
+    const r = rows.find(x=>x.Framework_ID===id);
+    if(!r) return;
+    if(!confirm(`Delete ${r.Framework_ID}?`)) return;
+    rows = rows.filter(x=>x.Framework_ID!==id);
+    if(currentDetailId===id) closeDetails();
+    renderKPIs(); renderClients(); renderSignals(); renderTable();
+  }
+
+  /* Export */
+  function exportCSV(){
+    const data = getFiltered();
+    if (!data.length){ alert("No rows to export."); return; }
+    const headers = [...new Set(data.flatMap(r=>Object.keys(r)))];
+    const csv = [headers.join(",")].concat(
+      data.map(r=>headers.map(h=>JSON.stringify(r[h] ?? "")).join(","))
+    ).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = "ttmm_register.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* Public API */
+  return {
+    init,
+    switchTab, updateThreatLevel,
+    renderClients, prevClientPage, nextClientPage, filterByClient,
+    openAdd, openEditById, closeEdit, saveEdit, removeById,
+    viewDetail, editFromDetails, openDetails, closeDetails, showTab,
+    exportCSV
+  };
+})();
+window.addEventListener('DOMContentLoaded', TTMM.init);
+</script>
+</body>
+</html>

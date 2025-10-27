@@ -1,0 +1,9 @@
+tci_weights:
+  intel_quality: 0.40
+  correlation:  0.30
+  recency:      0.20
+  analyst_conf: 0.10
+
+residual_risk:
+  inherent_risk_scale: 4.0
+  # Residual Risk = InherentRisk * (1 - ControlEffectiveness) * ExposureFactor

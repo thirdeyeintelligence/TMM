@@ -1,0 +1,1 @@
+// JS content moved to external file in build step above 
